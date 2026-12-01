@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="description" content="Task Priority Tracker built on the Eisenhower Matrix — urgent vs important quadrants with live progress donuts." />
+<title>Task Priority Tracker — Eisenhower Matrix</title>
+<style>
+  :root{
+    --bg:#f3f5f9;
+    --surface:#ffffff;
+    --ink:#0f172a;
+    --muted:#64748b;
+    --line:#e6e9f0;
+    --orange:#f97316;
+    --do-now:#e11d48;
+    --delegate:#2563eb;
+    --schedule:#0891b2;
+    --delete:#7c3aed;
+    --done:#16a34a;
+    --radius:18px;
+    --shadow:0 12px 32px rgba(15,23,42,.07);
+  }
+
+  *{box-sizing:border-box}
+
+  body{
+    margin:0;
+    min-height:100vh;
+    font-family:"Inter","Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;
+    color:var(--ink);
+    background:
+      radial-gradient(900px 420px at 8% -10%, #ffedd5 0%, transparent 60%),
+      radial-gradient(720px 420px at 100% 0%, #e0e7ff 0%, transparent 55%),
+      var(--bg);
+    -webkit-font-smoothing:antialiased;
+  }
+
+  .container{max-width:1440px;margin:0 auto;padding:28px clamp(16px,3vw,40px) 44px;}
+
+  /* ---------- top bar ---------- */
+  .topbar{display:flex;justify-content:space-between;align-items:stretch;gap:20px;flex-wrap:wrap;margin-bottom:20px;}
+
+  .brand-card{
+    flex:1 1 440px;
+    position:relative;overflow:hidden;
+    background:linear-gradient(135deg,#f97316 0%,#fb923c 55%,#fdba74 100%);
+    border-radius:var(--radius);
+    padding:24px 28px;
+    box-shadow:0 18px 40px rgba(249,115,22,.28);
+    display:flex;flex-direction:column;justify-content:center;gap:12px;
+  }
+  .brand-card::after{
+    content:"";position:absolute;right:-50px;top:-60px;width:200px;height:200px;
+    border-radius:50%;background:rgba(255,255,255,.18);
+  }
+  .brand-card h1{
+    position:relative;z-index:1;margin:0;
+    font-size:clamp(26px,3vw,38px);font-weight:800;letter-spacing:-.03em;line-height:1.1;color:#1c1917;
+  }
+  .brand-sub{position:relative;z-index:1;display:flex;align-items:center;gap:12px;flex-wrap:wrap;}
+  .badge{
+    display:inline-flex;align-items:center;gap:8px;
+    background:#fde047;color:#1c1917;
+    padding:6px 13px;border-radius:999px;
+    font-size:11px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;
+  }
+  .badge::before{content:"";width:7px;height:7px;border-radius:50%;background:#1c1917;}
+  .snap{font-size:12px;font-weight:700;color:#7c2d12;}
+
+  .overall{
+    flex:1 1 340px;max-width:440px;
+    background:var(--surface);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    box-shadow:var(--shadow);
+    padding:18px 22px;
+    display:flex;flex-direction:column;justify-content:center;
+  }
+  .overall-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;}
+  .overall-head span{font-size:11px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);}
+  .overall-head strong{font-size:15px;}
+  .bar{height:10px;border-radius:999px;background:#eef1f6;overflow:hidden;margin:12px 0 8px;}
+  .bar-fill{height:100%;width:0;border-radius:999px;background:linear-gradient(90deg,#f97316,#fb923c);transition:width .45s ease;}
+  .overall-foot{font-size:12px;color:var(--muted);}
+  .overall-foot b{color:var(--orange);font-size:15px;}
+
+  /* ---------- filter toolbar ---------- */
+  .toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:18px;}
+  .chip{
+    display:inline-flex;align-items:center;gap:8px;
+    padding:8px 14px;border-radius:999px;
+    border:1px solid var(--line);background:var(--surface);
+    color:var(--muted);font:inherit;font-size:13px;font-weight:700;
+    cursor:pointer;transition:transform .15s ease, background .2s ease, color .2s ease, border-color .2s ease;
+  }
+  .chip:hover{transform:translateY(-1px);border-color:#cbd5e1;}
+  .chip .dot{width:8px;height:8px;border-radius:50%;background:var(--c,#94a3b8);flex:none;}
+  .chip .count{font-size:11px;font-weight:800;background:rgba(15,23,42,.07);border-radius:999px;padding:1px 7px;}
+  .chip.active{background:var(--c);border-color:var(--c);color:#fff;box-shadow:0 8px 18px rgba(15,23,42,.14);}
+  .chip.active .dot{background:#fff;}
+  .chip.active .count{background:rgba(255,255,255,.25);}
+  .reset{
+    margin-left:auto;
+    padding:8px 14px;border-radius:999px;
+    border:1px dashed #cbd5e1;background:transparent;
+    color:var(--muted);font:inherit;font-size:12px;font-weight:700;
+    cursor:pointer;transition:.2s;
+  }
+  .reset:hover{border-color:var(--orange);color:var(--orange);}
+
+  /* ---------- layout ---------- */
+  .layout{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:20px;align-items:start;}
+
+  /* ---------- table panel ---------- */
+  .panel{
+    background:var(--surface);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    box-shadow:var(--shadow);
+    overflow:hidden;
+  }
+  .panel-head{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:18px 22px 12px;}
+  .panel-head h2{margin:0;font-size:16px;letter-spacing:.01em;}
+  .muted{color:var(--muted);font-size:13px;font-weight:600;}
+  .table-hint{padding:0 22px 12px;margin:0;font-size:12px;color:var(--muted);}
+  .table-wrap{overflow-x:auto;}
+  table{width:100%;min-width:640px;border-collapse:collapse;font-size:14px;}
+  thead th{
+    text-align:left;padding:11px 16px;
+    font-size:10.5px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;
+    color:var(--muted);background:#f8fafc;border-top:1px solid var(--line);border-bottom:1px solid var(--line);
+    white-space:nowrap;
+  }
+  thead th.center{text-align:center;}
+  tbody td{padding:11px 16px;border-bottom:1px solid #f1f4f9;vertical-align:middle;}
+  tbody tr:last-child td{border-bottom:none;}
+  tbody tr{transition:background .15s ease;}
+  tbody tr:hover{background:#fbfcfe;}
+  tbody tr td:first-child{box-shadow:inset 3px 0 0 var(--q,#cbd5e1);}
+  tr.is-done td{background:#f7fdf9;}
+  tr.is-done .task-cell{color:var(--muted);text-decoration:line-through;}
+  tr.empty td{padding:30px 16px;text-align:center;color:var(--muted);font-size:13px;}
+
+  .status-cell{display:flex;align-items:center;gap:10px;}
+  .status-cell select{
+    min-width:132px;padding:7px 10px;border:1px solid var(--line);border-radius:9px;
+    font:inherit;font-size:12px;font-weight:700;cursor:pointer;
+  }
+  .status-cell select.progress{background:#fef3c7;border-color:#fcd34d;color:#b45309;}
+  .status-cell select.notstarted{background:#f1f5f9;border-color:#cbd5e1;color:#475569;}
+  .status-cell select.completed{background:#dcfce7;border-color:#86efac;color:#15803d;}
+  .status-cell select:focus{outline:2px solid var(--orange);outline-offset:1px;}
+  .pill{
+    display:inline-flex;align-items:center;gap:6px;
+    padding:4px 10px;border-radius:999px;
+    font-size:12px;font-weight:700;white-space:nowrap;
+  }
+  .pill .dot{width:6px;height:6px;border-radius:50%;background:currentColor;flex:none;}
+  .pill.progress{background:#fef3c7;color:#b45309;}
+  .pill.notstarted{background:#f1f5f9;color:#475569;}
+  .pill.completed{background:#dcfce7;color:#15803d;}
+
+  .task-cell{font-weight:700;}
+  .q-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--q,#cbd5e1);margin-right:10px;vertical-align:1px;}
+  td.center{text-align:center;}
+  td.center input{width:16px;height:16px;accent-color:var(--orange);cursor:pointer;}
+  .due{color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600;}
+
+  .add-form{
+    display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+    padding:14px 18px;border-top:1px solid var(--line);background:#fbfcfe;
+  }
+  .add-form input[type="text"]{
+    flex:1 1 200px;min-width:0;
+    padding:10px 14px;border:1px solid var(--line);border-radius:10px;
+    font:inherit;font-size:13px;background:#fff;color:var(--ink);
+  }
+  .add-form input[type="text"]:focus,
+  .add-form input[type="date"]:focus{outline:2px solid var(--orange);outline-offset:1px;border-color:var(--orange);}
+  .add-form input[type="date"]{
+    padding:9px 10px;border:1px solid var(--line);border-radius:10px;
+    font:inherit;font-size:13px;color:var(--muted);background:#fff;
+  }
+  .chk{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:var(--muted);cursor:pointer;}
+  .chk input{width:15px;height:15px;accent-color:var(--orange);cursor:pointer;}
+  .add-form button{
+    padding:10px 18px;border:none;border-radius:10px;
+    background:var(--ink);color:#fff;
+    font:inherit;font-size:13px;font-weight:800;cursor:pointer;
+    transition:background .2s ease, transform .15s ease;
+  }
+  .add-form button:hover{background:var(--orange);transform:translateY(-1px);}
+  .delete-task{
+    padding:7px 11px;border:1px solid #fecaca;border-radius:8px;
+    background:#fff1f2;color:#be123c;font:inherit;font-size:12px;font-weight:800;
+    cursor:pointer;transition:background .2s ease,border-color .2s ease;
+  }
+  .delete-task:hover{background:#ffe4e6;border-color:#fda4af;}
+
+  /* ---------- quadrant cards ---------- */
+  .quadrants{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;}
+  .quad-card{
+    position:relative;overflow:hidden;
+    background:var(--surface);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    box-shadow:var(--shadow);
+    padding:18px 18px 16px;
+    cursor:pointer;
+    transition:transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+  }
+  .quad-card::before{content:"";position:absolute;inset:0 0 auto 0;height:4px;background:var(--q);}
+  .quad-card:hover{transform:translateY(-2px);box-shadow:0 16px 36px rgba(15,23,42,.11);border-color:#cbd5e1;}
+  .quad-card:focus-visible{outline:2px solid var(--orange);outline-offset:2px;}
+  .quad-card header{display:flex;justify-content:space-between;align-items:baseline;gap:8px;}
+  .quad-card h3{margin:0;font-size:13.5px;font-weight:800;letter-spacing:.08em;color:var(--q);}
+  .quad-card header span{font-size:11.5px;font-weight:700;color:var(--muted);white-space:nowrap;}
+  .hint{margin:5px 0 0;font-size:11px;color:var(--muted);font-weight:600;}
+  .donut{position:relative;width:128px;height:128px;margin:14px auto 10px;}
+  .donut svg{display:block;width:100%;height:100%;transform:rotate(-90deg);}
+  .donut .track{fill:none;stroke:var(--q);stroke-opacity:.14;stroke-width:14;}
+  .donut .arc{fill:none;stroke:var(--q);stroke-width:14;stroke-linecap:round;transition:stroke-dasharray .5s ease;}
+  .donut-text{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;}
+  .donut-text strong{font-size:19px;font-weight:800;letter-spacing:-.02em;}
+  .donut-text span{font-size:9px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);}
+  .quad-list{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:8px;}
+  .quad-list li{display:flex;align-items:flex-start;gap:8px;font-size:12.5px;font-weight:700;line-height:1.35;}
+  .quad-list .dot{width:7px;height:7px;border-radius:50%;background:var(--q);flex:none;margin-top:5px;}
+  .quad-list .t{min-width:0;overflow-wrap:break-word;}
+  .quad-list em{margin-left:auto;font-style:normal;font-size:10.5px;font-weight:600;color:var(--muted);white-space:nowrap;padding-top:1px;}
+  .quad-list li.done{color:var(--muted);}
+  .quad-list li.done .t{text-decoration:line-through;}
+  .quad-list li.done .dot{background:var(--done);}
+  .quad-list .empty-list{color:var(--muted);font-weight:600;font-size:12px;}
+
+  /* ---------- legend ---------- */
+  .legend{
+    display:flex;align-items:center;gap:16px;flex-wrap:wrap;
+    margin-top:20px;padding:14px 18px;
+    background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+    font-size:12px;font-weight:700;color:var(--muted);
+  }
+  .legend-title{font-size:10.5px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--ink);}
+  .legend .item{display:inline-flex;align-items:center;gap:7px;}
+  .legend .sw{width:10px;height:10px;border-radius:3px;flex:none;}
+  .legend .sep{width:1px;height:16px;background:var(--line);}
+
+  @media (max-width:1100px){
+    .layout{grid-template-columns:1fr;}
+  }
+  @media (max-width:640px){
+    .quadrants{grid-template-columns:1fr;}
+    .topbar{flex-direction:column;}
+    .brand-card{flex:0 0 auto;}
+    .overall{flex:0 0 auto;max-width:none;}
+  }
+  @media print{
+    body{background:#fff;}
+    .toolbar,.add-form{display:none;}
+    .brand-card,.overall,.panel,.quad-card,.legend{box-shadow:none;}
+  }
+</style>
+</head>
+<body>
+  <div class="container">
+
+    <!-- ============ header: title + overall progress ============ -->
+    <header class="topbar">
+      <div class="brand-card">
+        <h1>Task Priority Tracker</h1>
+        <div class="brand-sub">
+          <span class="badge">Eisenhower Matrix</span>
+          <span class="snap" id="snapText">10 tasks · 1 completed</span>
+        </div>
+      </div>
+
+      <div class="overall" aria-live="polite">
+        <div class="overall-head">
+          <span>Overall progress</span>
+          <strong id="overallText">1 / 10 tasks completed</strong>
+        </div>
+        <div class="bar"><div class="bar-fill" id="overallBar" style="width:10%"></div></div>
+        <div class="overall-foot"><b id="overallPct">10%</b> of all tasks completed</div>
+      </div>
+    </header>
+
+    <!-- ============ filter chips (rendered by JS) ============ -->
+    <div class="toolbar" id="filters" role="group" aria-label="Filter tasks by quadrant"></div>
+
+    <main class="layout">
+      <!-- ============ task table ============ -->
+      <section class="panel" aria-labelledby="allTasksTitle">
+        <div class="panel-head">
+          <h2 id="allTasksTitle">All tasks</h2>
+          <span class="muted" id="tableCount">10 of 10 tasks</span>
+        </div>
+        <p class="table-hint">Tick the status box to mark a task complete. Toggle Urgent / Important to move it between quadrants.</p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Status</th>
+                <th>Task</th>
+                <th class="center">Urgent</th>
+                <th class="center">Important</th>
+                <th>Due date</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="taskRows"></tbody>
+          </table>
+        </div>
+
+        <form class="add-form" id="addForm">
+          <input type="text" id="newTask" placeholder="Add a new task..." aria-label="New task title" required>
+          <input type="date" id="newDue" aria-label="New task due date">
+          <label class="chk"><input type="checkbox" id="newUrgent"> Urgent</label>
+          <label class="chk"><input type="checkbox" id="newImportant"> Important</label>
+          <button type="submit">Add task</button>
+        </form>
+      </section>
+
+      <!-- ============ four Eisenhower quadrants (rendered by JS) ============ -->
+      <aside class="quadrants" id="quadrants" aria-label="Eisenhower matrix quadrants"></aside>
+    </main>
+
+    <!-- ============ colour legend ============ -->
+    <footer class="legend">
+      <span class="legend-title">Colour code</span>
+      <span class="item"><span class="sw" style="background:#e11d48"></span>Do now — urgent &amp; important</span>
+      <span class="item"><span class="sw" style="background:#2563eb"></span>Delegate — urgent only</span>
+      <span class="item"><span class="sw" style="background:#0891b2"></span>Schedule — important only</span>
+      <span class="item"><span class="sw" style="background:#7c3aed"></span>Delete — neither</span>
+      <span class="sep"></span>
+      <span class="item"><span class="sw" style="background:#f59e0b"></span>In progress</span>
+      <span class="item"><span class="sw" style="background:#94a3b8"></span>Not started</span>
+      <span class="item"><span class="sw" style="background:#16a34a"></span>Completed</span>
+    </footer>
+  </div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ---------- configuration: quadrant names, colours, filter chips ---------- */
+  const QUADRANTS = {
+    doNow:    { name: 'DO NOW',   color: '#e11d48', hint: 'Urgent & important' },
+    delegate: { name: 'DELEGATE', color: '#2563eb', hint: 'Urgent, not important' },
+    schedule: { name: 'SCHEDULE', color: '#0891b2', hint: 'Important, not urgent' },
+    delete:   { name: 'DELETE',   color: '#7c3aed', hint: 'Neither urgent nor important' }
+  };
+
+  const FILTERS = [
+    { key: 'all',      label: 'All tasks', color: '#0f172a' },
+    { key: 'doNow',    label: 'Do now',    color: QUADRANTS.doNow.color },
+    { key: 'delegate', label: 'Delegate',  color: QUADRANTS.delegate.color },
+    { key: 'schedule', label: 'Schedule',  color: QUADRANTS.schedule.color },
+    { key: 'delete',   label: 'Delete',    color: QUADRANTS.delete.color }
+  ];
+
+  /* ---------- exact snapshot from the spreadsheet (10 tasks, 1 completed) ---------- */
+  const INITIAL_TASKS = [];
+
+  const C = 2 * Math.PI * 52; // donut circumference (r = 52)
+
+  let tasks = INITIAL_TASKS.map(function (t) { return Object.assign({}, t); });
+  let activeFilter = 'all';
+
+  /* ---------- element references ---------- */
+  const tbody       = document.getElementById('taskRows');
+  const tableCount  = document.getElementById('tableCount');
+  const quadrantsEl = document.getElementById('quadrants');
+  const filtersEl   = document.getElementById('filters');
+  const overallText = document.getElementById('overallText');
+  const overallBar  = document.getElementById('overallBar');
+  const overallPct  = document.getElementById('overallPct');
+  const snapText    = document.getElementById('snapText');
+
+  /* ---------- helpers ---------- */
+  function esc(value) {
+    return String(value).replace(/[&<>"']/g, function (ch) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+    });
+  }
+
+  function quadOf(task) {
+    if (task.urgent && task.important) return 'doNow';
+    if (task.urgent) return 'delegate';
+    if (task.important) return 'schedule';
+    return 'delete';
+  }
+
+  function statusClass(status) {
+    if (status === 'Completed') return 'completed';
+    if (status === 'In Progress') return 'progress';
+    return 'notstarted';
+  }
+
+  /* ---------- render ---------- */
+  function renderAll() {
+    renderOverall();
+    renderFilters();
+    renderTable();
+    renderQuadrants();
+  }
+
+  function renderOverall() {
+    const total = tasks.length;
+    const done = tasks.filter(function (t) { return t.status === 'Completed'; }).length;
+    const pct = total ? Math.round((done / total) * 100) : 0;
+    overallText.textContent = done + ' / ' + total + ' tasks completed';
+    overallBar.style.width = pct + '%';
+    overallPct.textContent = pct + '%';
+    snapText.textContent = total + ' tasks · ' + done + ' completed';
+  }
+
+  function renderFilters() {
+    filtersEl.innerHTML = FILTERS.map(function (f) {
+      const count = f.key === 'all'
+        ? tasks.length
+        : tasks.filter(function (t) { return quadOf(t) === f.key; }).length;
+      return '<button type="button" class="chip' + (activeFilter === f.key ? ' active' : '') +
+             '" data-filter="' + f.key + '" style="--c:' + f.color + '">' +
+             '<span class="dot"></span>' + f.label +
+             '<span class="count">' + count + '</span></button>';
+    }).join('');
+  }
+
+  function renderTable() {
+    const rows = tasks.filter(function (t) {
+      return activeFilter === 'all' || quadOf(t) === activeFilter;
+    });
+
+    if (!rows.length) {
+      tbody.innerHTML = '<tr class="empty"><td colspan="6">No tasks in this quadrant yet.</td></tr>';
+    } else {
+      tbody.innerHTML = rows.map(function (t) {
+        const q = quadOf(t);
+        const done = t.status === 'Completed';
+        return '<tr class="' + (done ? 'is-done' : '') + '" data-id="' + t.id + '" style="--q:' + QUADRANTS[q].color + '">' +
+          '<td><label class="status-cell">' +
+            '<select class="' + statusClass(t.status) + '" data-action="status" aria-label="Status for ' + esc(t.title) + '">' +
+              '<option value="Not Started"' + (t.status === 'Not Started' ? ' selected' : '') + '>Not Started</option>' +
+              '<option value="In Progress"' + (t.status === 'In Progress' ? ' selected' : '') + '>In Progress</option>' +
+              '<option value="Completed"' + (t.status === 'Completed' ? ' selected' : '') + '>Completed</option>' +
+            '</select>' +
+          '</label></td>' +
+          '<td class="task-cell"><span class="q-dot"></span>' + esc(t.title) + '</td>' +
+          '<td class="center"><input type="checkbox" data-action="urgent"' + (t.urgent ? ' checked' : '') +
+            ' aria-label="Urgent: ' + esc(t.title) + '"></td>' +
+          '<td class="center"><input type="checkbox" data-action="important"' + (t.important ? ' checked' : '') +
+            ' aria-label="Important: ' + esc(t.title) + '"></td>' +
+          '<td class="due">' + (t.due || '—') + '</td>' +
+          '<td><button type="button" class="delete-task" data-action="delete" aria-label="Delete ' + esc(t.title) + '">Delete</button></td>' +
+        '</tr>';
+      }).join('');
+    }
+
+    tableCount.textContent = rows.length + ' of ' + tasks.length + ' tasks';
+  }
+
+  function renderQuadrants() {
+    quadrantsEl.innerHTML = Object.keys(QUADRANTS).map(function (key) {
+      const q = QUADRANTS[key];
+      const list = tasks.filter(function (t) { return quadOf(t) === key; });
+      const done = list.filter(function (t) { return t.status === 'Completed'; }).length;
+      const pct = list.length ? (done / list.length) * 100 : 0;
+      const dash = (pct / 100) * C;
+
+      const items = list.length
+        ? list.map(function (t) {
+            return '<li class="' + (t.status === 'Completed' ? 'done' : '') + '">' +
+              '<span class="dot"></span>' +
+              '<span class="t">' + esc(t.title) + '</span>' +
+              '<em>' + (t.due || '—') + '</em>' +
+            '</li>';
+          }).join('')
+        : '<li class="empty-list">No tasks</li>';
+
+      return '<article class="quad-card" data-quad="' + key + '" style="--q:' + q.color + '" tabindex="0" role="button" ' +
+               'aria-label="Show only ' + q.name + ' tasks" title="Click to show only these tasks">' +
+        '<header><h3>' + q.name + '</h3><span>' + done + ' / ' + list.length + ' tasks</span></header>' +
+        '<p class="hint">' + q.hint + '</p>' +
+        '<div class="donut">' +
+          '<svg viewBox="0 0 120 120" role="img" aria-label="' + q.name + ': ' + pct.toFixed(2) + '% completed">' +
+            '<circle class="track" cx="60" cy="60" r="52"></circle>' +
+            '<circle class="arc" cx="60" cy="60" r="52" stroke-dasharray="' + dash + ' ' + C + '"></circle>' +
+          '</svg>' +
+          '<div class="donut-text"><strong>' + pct.toFixed(2) + '%</strong><span>completed</span></div>' +
+        '</div>' +
+        '<ul class="quad-list">' + items + '</ul>' +
+      '</article>';
+    }).join('');
+  }
+
+  /* ---------- interactions ---------- */
+
+  // Delete a task from the task bar.
+  tbody.addEventListener('click', function (event) {
+    const button = event.target.closest('[data-action="delete"]');
+    if (!button) return;
+    const row = button.closest('tr');
+    if (!row) return;
+    const taskId = Number(row.dataset.id);
+    tasks = tasks.filter(function (t) { return t.id !== taskId; });
+    renderAll();
+  });
+
+  // Change task status or toggle Urgent / Important
+  tbody.addEventListener('change', function (event) {
+    const input = event.target;
+    const row = input.closest('tr');
+    if (!row) return;
+    const task = tasks.find(function (t) { return t.id === Number(row.dataset.id); });
+    if (!task) return;
+
+    if (input.dataset.action === 'status') {
+      task.status = input.value;
+    } else if (input.dataset.action === 'urgent') {
+      task.urgent = input.checked;
+    } else if (input.dataset.action === 'important') {
+      task.important = input.checked;
+    }
+
+    renderAll();
+  });
+
+  // Filter chips + reset button
+  filtersEl.addEventListener('click', function (event) {
+    const chip = event.target.closest('.chip');
+    if (chip) {
+      activeFilter = chip.dataset.filter;
+      renderAll();
+      return;
+    }
+  });
+
+  // Click a quadrant card to filter the table
+  quadrantsEl.addEventListener('click', function (event) {
+    const card = event.target.closest('.quad-card');
+    if (!card) return;
+    activeFilter = card.dataset.quad;
+    renderAll();
+  });
+
+  quadrantsEl.addEventListener('keydown', function (event) {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    const card = event.target.closest('.quad-card');
+    if (!card) return;
+    event.preventDefault();
+    activeFilter = card.dataset.quad;
+    renderAll();
+  });
+
+  // Add a new task
+  const addForm     = document.getElementById('addForm');
+  const newTask     = document.getElementById('newTask');
+  const newDue      = document.getElementById('newDue');
+  const newUrgent   = document.getElementById('newUrgent');
+  const newImportant= document.getElementById('newImportant');
+  const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
+  function formatDue(value) {
+    if (!value) return '';
+    const parts = value.split('-');
+    if (parts.length !== 3) return value;
+    return Number(parts[2]) + '-' + MONTHS[Number(parts[1]) - 1] + '-' + parts[0];
+  }
+
+  addForm.addEventListener('submit', function (event) {
+    event.preventDefault();
+    const title = newTask.value.trim();
+    if (!title) return;
+
+    const nextId = tasks.reduce(function (max, t) { return Math.max(max, t.id); }, 0) + 1;
+    tasks.push({
+      id: nextId,
+      title: title,
+      status: 'Not Started',
+      urgent: newUrgent.checked,
+      important: newImportant.checked,
+      due: formatDue(newDue.value)
+    });
+
+    addForm.reset();
+    activeFilter = 'all';
+    renderAll();
+  });
+
+  renderAll();
+})();
+</script>
+</body>
+</html>
